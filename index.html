@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🚛 Detector de Toxicidad - Alerta Camión</title>
+    <title>🚛 Detector de Camiones - Alerta Camión</title>
     <style>
         * {
             margin: 0;
@@ -62,33 +62,36 @@
             font-size: 1.1em;
         }
 
-        .input-section {
-            margin-bottom: 20px;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 10px;
-            color: #333;
-            font-weight: 600;
-            font-size: 1.1em;
-        }
-
-        textarea {
-            width: 100%;
-            min-height: 120px;
-            padding: 15px;
-            border: 2px solid #e0e0e0;
+        .file-input-container {
+            border: 2px dashed #e0e0e0;
             border-radius: 10px;
-            font-size: 1em;
-            font-family: inherit;
-            resize: vertical;
+            padding: 30px;
+            text-align: center;
             transition: border-color 0.3s;
+            margin-bottom: 20px;
+            cursor: pointer;
         }
 
-        textarea:focus {
-            outline: none;
+        .file-input-container:hover {
             border-color: #667eea;
+        }
+
+        .file-input-container.dragover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        #imageInput {
+            display: none;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
         }
 
         .button-group {
@@ -153,9 +156,9 @@
             border-left: 4px solid #667eea;
         }
 
-        .result-item.toxic {
-            background: #ffebee;
-            border-left-color: #f44336;
+        .result-item.truck {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
         }
 
         .result-label {
@@ -182,15 +185,15 @@
             transition: width 0.5s ease-out;
         }
 
-        .result-item.toxic .result-progress {
-            background: linear-gradient(90deg, #f44336, #e91e63);
+        .result-item.truck .result-progress {
+            background: linear-gradient(90deg, #4caf50, #45a049);
         }
 
         .alert-box {
             display: none;
             margin-top: 20px;
             padding: 20px;
-            background: linear-gradient(135deg, #f44336, #e91e63);
+            background: linear-gradient(135deg, #4caf50, #45a049);
             color: white;
             border-radius: 10px;
             text-align: center;
@@ -230,7 +233,7 @@
 
         .summary {
             padding: 15px;
-            background: linear-gradient(135deg, #4caf50, #45a049);
+            background: linear-gradient(135deg, #f44336, #e91e63);
             color: white;
             border-radius: 10px;
             text-align: center;
@@ -243,8 +246,8 @@
             display: block;
         }
 
-        .summary.toxic {
-            background: linear-gradient(135deg, #f44336, #e91e63);
+        .summary.truck {
+            background: linear-gradient(135deg, #4caf50, #45a049);
         }
 
         .loading {
@@ -299,17 +302,19 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🚛 Detector de Toxicidad</h1>
-            <p>Analiza textos y recibe alertas tipo "camión" si detecta contenido tóxico</p>
+            <h1>🚛 Detector de Camiones</h1>
+            <p>Sube una imagen y detecta si contiene un camión</p>
         </div>
 
-        <div class="input-section">
-            <label for="textInput">📝 Ingresa el texto a analizar:</label>
-            <textarea id="textInput" placeholder="Escribe algo aquí..."></textarea>
+        <div class="file-input-container" id="fileInputContainer">
+            <div>📸 Haz clic para seleccionar una imagen o arrastra y suelta</div>
+            <input type="file" id="imageInput" accept="image/*">
         </div>
+
+        <img id="imagePreview" class="image-preview" alt="Vista previa">
 
         <div class="button-group">
-            <button class="analyze-btn" id="analyzeBtn">🔍 Analizar</button>
+            <button class="analyze-btn" id="analyzeBtn" disabled>🔍 Analizar Imagen</button>
             <button class="clear-btn" id="clearBtn">🗑️ Limpiar</button>
         </div>
 
@@ -321,7 +326,7 @@
 
         <div class="alert-box" id="alertBox">
             <div class="emoji-large">🚨</div>
-            <div class="alert-title">¡¡ALERTA CAMIÓN DETECTADA!!</div>
+            <div class="alert-title">¡¡CAMIÓN DETECTADO!!</div>
             <div class="alert-details" id="alertDetails"></div>
             <div class="alert-sound">
                 🔊 ¡PIII PIII! 🔊<br>
@@ -331,217 +336,178 @@
         </div>
 
         <div class="results" id="results">
-            <h3 style="margin-bottom: 15px; color: #333;">📊 Análisis de Toxicidad:</h3>
+            <h3 style="margin-bottom: 15px; color: #333;">📊 Resultados de Clasificación:</h3>
             <div id="resultsContent"></div>
         </div>
     </div>
 
     <!-- TensorFlow.js -->
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4"></script>
-    <!-- Modelo de Toxicidad -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/toxicity@1.2.2"></script>
+    <!-- Modelo MobileNet -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2"></script>
 
     <script>
         let model = null;
-        const THRESHOLD = 0.5;
+        let selectedImage = null;
 
         // Elementos del DOM
-        const textInput = document.getElementById("textInput");
-        const analyzeBtn = document.getElementById("analyzeBtn");
-        const clearBtn = document.getElementById("clearBtn");
-        const loading = document.getElementById("loading");
-        const results = document.getElementById("results");
-        const resultsContent = document.getElementById("resultsContent");
-        const alertBox = document.getElementById("alertBox");
-        const alertDetails = document.getElementById("alertDetails");
-        const summary = document.getElementById("summary");
+        const imageInput = document.getElementById('imageInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const fileInputContainer = document.getElementById('fileInputContainer');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const loading = document.getElementById('loading');
+        const summary = document.getElementById('summary');
+        const alertBox = document.getElementById('alertBox');
+        const alertDetails = document.getElementById('alertDetails');
+        const results = document.getElementById('results');
+        const resultsContent = document.getElementById('resultsContent');
 
-        // Cargar modelo al iniciar
-        async function loadModel() {
+        // Inicializar modelo
+        async function initModel() {
             try {
-                loading.classList.add("show");
-                console.log("Cargando modelo de toxicidad...");
-                model = await toxicity.load(THRESHOLD);
-                console.log("✅ Modelo cargado!");
-                loading.classList.remove("show");
+                loading.classList.add('show');
+                model = await mobilenet.load();
+                loading.classList.remove('show');
+                console.log('Modelo cargado exitosamente');
             } catch (error) {
-                console.error("Error al cargar el modelo:", error);
-                loading.textContent = "❌ Error al cargar el modelo";
+                console.error('Error al cargar el modelo:', error);
+                loading.innerHTML = '❌ Error al cargar el modelo';
             }
         }
 
-        // Analizar texto
-        async function analyzeToxicity() {
-            const text = textInput.value.trim();
+        // Manejar selección de archivo
+        imageInput.addEventListener('change', handleFileSelect);
+        fileInputContainer.addEventListener('click', () => imageInput.click());
 
-            if (!text) {
-                alert("Por favor, ingresa algo de texto");
-                return;
-            }
+        // Drag and drop
+        fileInputContainer.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            fileInputContainer.classList.add('dragover');
+        });
 
-            if (!model) {
-                alert("El modelo aún se está cargando...");
-                return;
-            }
+        fileInputContainer.addEventListener('dragleave', () => {
+            fileInputContainer.classList.remove('dragover');
+        });
 
-            analyzeBtn.disabled = true;
-            loading.classList.add("show");
-            results.classList.remove("show");
-            alertBox.classList.remove("show");
-            summary.classList.remove("show");
-
-            try {
-                const predictions = await model.classify([text]);
-
-                // Separar resultados tóxicos y seguros
-                const toxicResults = [];
-                const safeResults = [];
-                let hasToxic = false;
-
-                predictions.forEach(prediction => {
-                    const confidence = prediction.results[0].probabilities[1];
-                    const isToxic = prediction.results[0].match;
-
-                    const resultObj = {
-                        label: prediction.label,
-                        confidence: confidence,
-                        isToxic: isToxic
-                    };
-
-                    if (isToxic) {
-                        toxicResults.push(resultObj);
-                        hasToxic = true;
-                    } else {
-                        safeResults.push(resultObj);
-                    }
-                });
-
-                // Mostrar resumen
-                if (hasToxic) {
-                    summary.innerHTML = `⚠️ Se detectó contenido TÓXICO`;
-                    summary.classList.add("toxic");
-                } else {
-                    summary.innerHTML = `✅ Contenido SEGURO`;
-                    summary.classList.remove("toxic");
-                }
-                summary.classList.add("show");
-
-                // Mostrar alerta si hay toxicidad
-                if (hasToxic) {
-                    showAlert(toxicResults);
-                }
-
-                // Mostrar resultados detallados
-                displayResults(toxicResults, safeResults);
-
-                results.classList.add("show");
-            } catch (error) {
-                console.error("Error durante el análisis:", error);
-                alert("Error al analizar el texto");
-            } finally {
-                analyzeBtn.disabled = false;
-                loading.classList.remove("show");
-            }
-        }
-
-        // Mostrar alerta tipo "camión"
-        function showAlert(toxicResults) {
-            const types = toxicResults.map(r => r.label).join(", ");
-            const avgConfidence = Math.round(
-                (toxicResults.reduce((sum, r) => sum + r.confidence, 0) / toxicResults.length) * 100
-            );
-
-            alertDetails.innerHTML = `
-                <strong>Tipo(s):</strong> ${types}<br>
-                <strong>Confianza promedio:</strong> ${avgConfidence}%
-            `;
-
-            alertBox.classList.add("show");
-
-            // Reproducir sonido
-            playSound();
-        }
-
-        // Reproducir sonido de alerta (simulado con vibración y visual)
-        function playSound() {
-            if (navigator.vibrate) {
-                navigator.vibrate([100, 100, 100, 100, 100, 100]);
-            }
-
-            // Animación visual adicional
-            const alert = alertBox;
-            for (let i = 0; i < 3; i++) {
-                setTimeout(() => {
-                    alert.style.opacity = "0.7";
-                    setTimeout(() => {
-                        alert.style.opacity = "1";
-                    }, 100);
-                }, i * 300);
-            }
-        }
-
-        // Mostrar resultados detallados
-        function displayResults(toxicResults, safeResults) {
-            let html = "";
-
-            // Resultados tóxicos primero
-            if (toxicResults.length > 0) {
-                html += "<h4 style='margin-bottom: 10px; color: #f44336;'>⚠️ Categorías Tóxicas:</h4>";
-                toxicResults.forEach(result => {
-                    const percentage = (result.confidence * 100).toFixed(2);
-                    html += createResultHTML(result.label, percentage, true);
-                });
-                html += "<br>";
-            }
-
-            // Resultados seguros
-            if (safeResults.length > 0) {
-                html += "<h4 style='margin-bottom: 10px; color: #4caf50;'>✅ Categorías Seguras:</h4>";
-                safeResults.forEach(result => {
-                    const percentage = (result.confidence * 100).toFixed(2);
-                    html += createResultHTML(result.label, percentage, false);
-                });
-            }
-
-            resultsContent.innerHTML = html;
-        }
-
-        // Crear HTML para cada resultado
-        function createResultHTML(label, percentage, isToxic) {
-            const className = isToxic ? "toxic" : "";
-            return `
-                <div class="result-item ${className}">
-                    <div class="result-label">
-                        <span>${label}</span>
-                        <span>${percentage}%</span>
-                    </div>
-                    <div class="result-bar">
-                        <div class="result-progress" style="width: ${percentage}%"></div>
-                    </div>
-                </div>
-            `;
-        }
-
-        // Limpiar
-        function clearAll() {
-            textInput.value = "";
-            results.classList.remove("show");
-            alertBox.classList.remove("show");
-            summary.classList.remove("show");
-            textInput.focus();
-        }
-
-        // Event listeners
-        analyzeBtn.addEventListener("click", analyzeToxicity);
-        clearBtn.addEventListener("click", clearAll);
-        textInput.addEventListener("keydown", (e) => {
-            if (e.ctrlKey && e.key === "Enter") {
-                analyzeToxicity();
+        fileInputContainer.addEventListener('drop', (e) => {
+            e.preventDefault();
+            fileInputContainer.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
             }
         });
 
-        // Cargar modelo al abrir la página
-        loadModel();
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Por favor selecciona un archivo de imagen válido.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                imagePreview.style.display = 'block';
+                selectedImage = e.target.result;
+                analyzeBtn.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Analizar imagen
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedImage || !model) return;
+
+            try {
+                loading.classList.add('show');
+                analyzeBtn.disabled = true;
+
+                const img = new Image();
+                img.onload = async () => {
+                    const predictions = await model.classify(img);
+                    displayResults(predictions);
+                    loading.classList.remove('show');
+                    analyzeBtn.disabled = false;
+                };
+                img.src = selectedImage;
+
+            } catch (error) {
+                console.error('Error al analizar la imagen:', error);
+                loading.classList.remove('show');
+                analyzeBtn.disabled = false;
+            }
+        });
+
+        // Mostrar resultados
+        function displayResults(predictions) {
+            resultsContent.innerHTML = '';
+            summary.classList.remove('show', 'truck');
+            alertBox.classList.remove('show');
+
+            let isTruck = false;
+            let truckConfidence = 0;
+
+            predictions.slice(0, 5).forEach((prediction, index) => {
+                const confidence = prediction.probability;
+                const className = prediction.className.toLowerCase();
+
+                // Check if it's a truck
+                if (className.includes('truck') || className.includes('camion') || className.includes('lorry')) {
+                    isTruck = true;
+                    truckConfidence = confidence;
+                }
+
+                const resultItem = document.createElement('div');
+                resultItem.className = `result-item ${isTruck && index === 0 ? 'truck' : ''}`;
+
+                resultItem.innerHTML = `
+                    <div class="result-label">
+                        ${prediction.className}
+                        <span>${(confidence * 100).toFixed(2)}%</span>
+                    </div>
+                    <div class="result-bar">
+                        <div class="result-progress" style="width: ${confidence * 100}%"></div>
+                    </div>
+                `;
+
+                resultsContent.appendChild(resultItem);
+            });
+
+            results.classList.add('show');
+
+            if (isTruck) {
+                summary.textContent = `🚛 ¡Camión detectado con ${(truckConfidence * 100).toFixed(1)}% de confianza!`;
+                summary.classList.add('show', 'truck');
+                alertDetails.textContent = `Confianza: ${(truckConfidence * 100).toFixed(1)}%`;
+                alertBox.classList.add('show');
+            } else {
+                summary.textContent = '❌ No se detectó ningún camión en la imagen';
+                summary.classList.add('show');
+            }
+        }
+
+        // Limpiar
+        clearBtn.addEventListener('click', () => {
+            imageInput.value = '';
+            imagePreview.style.display = 'none';
+            selectedImage = null;
+            analyzeBtn.disabled = true;
+            results.classList.remove('show');
+            summary.classList.remove('show', 'truck');
+            alertBox.classList.remove('show');
+            resultsContent.innerHTML = '';
+        });
+
+        // Inicializar cuando se carga la página
+        window.addEventListener('load', initModel);
     </script>
 </body>
 </html>

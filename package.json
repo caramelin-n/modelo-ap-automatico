@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "tensorflow",
   "version": "1.0.0",
   "description": "🚛 Detector de toxicidad con TensorFlow.js y alertas tipo 'camión'",
@@ -10,11 +10,18 @@
     "web": "http-server -p 8080 -c-1",
     "server": "http-server -p 8080 -c-1 -o index.html"
   },
-  "keywords": ["tensorflow", "toxicity", "machine-learning", "ml", "detection"],
+  "keywords": [
+    "tensorflow",
+    "toxicity",
+    "machine-learning",
+    "ml",
+    "detection"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@tensorflow-models/mobilenet": "^2.1.1",
     "@tensorflow-models/toxicity": "^1.2.2"
   },
   "devDependencies": {
