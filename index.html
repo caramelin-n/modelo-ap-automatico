@@ -1,0 +1,547 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚛 Detector de Toxicidad - Alerta Camión</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .input-section {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            color: #333;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px 30px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .clear-btn {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .clear-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .results {
+            display: none;
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .results.show {
+            display: block;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .result-item {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .result-item.toxic {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+
+        .result-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .result-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .result-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.5s ease-out;
+        }
+
+        .result-item.toxic .result-progress {
+            background: linear-gradient(90deg, #f44336, #e91e63);
+        }
+
+        .alert-box {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f44336, #e91e63);
+            color: white;
+            border-radius: 10px;
+            text-align: center;
+            animation: shake 0.5s;
+        }
+
+        .alert-box.show {
+            display: block;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .alert-title {
+            font-size: 1.8em;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .alert-details {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+        }
+
+        .alert-sound {
+            font-size: 2em;
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .summary {
+            padding: 15px;
+            background: linear-gradient(135deg, #4caf50, #45a049);
+            color: white;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .summary.show {
+            display: block;
+        }
+
+        .summary.toxic {
+            background: linear-gradient(135deg, #f44336, #e91e63);
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+            display: none;
+            margin: 20px 0;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .emoji-large {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            button {
+                padding: 12px 20px;
+                font-size: 1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚛 Detector de Toxicidad</h1>
+            <p>Analiza textos y recibe alertas tipo "camión" si detecta contenido tóxico</p>
+        </div>
+
+        <div class="input-section">
+            <label for="textInput">📝 Ingresa el texto a analizar:</label>
+            <textarea id="textInput" placeholder="Escribe algo aquí..."></textarea>
+        </div>
+
+        <div class="button-group">
+            <button class="analyze-btn" id="analyzeBtn">🔍 Analizar</button>
+            <button class="clear-btn" id="clearBtn">🗑️ Limpiar</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <span class="spinner"></span>Cargando modelo...
+        </div>
+
+        <div class="summary" id="summary"></div>
+
+        <div class="alert-box" id="alertBox">
+            <div class="emoji-large">🚨</div>
+            <div class="alert-title">¡¡ALERTA CAMIÓN DETECTADA!!</div>
+            <div class="alert-details" id="alertDetails"></div>
+            <div class="alert-sound">
+                🔊 ¡PIII PIII! 🔊<br>
+                🔊 ¡PIII PIII! 🔊<br>
+                🔊 ¡PIII PIII! 🔊
+            </div>
+        </div>
+
+        <div class="results" id="results">
+            <h3 style="margin-bottom: 15px; color: #333;">📊 Análisis de Toxicidad:</h3>
+            <div id="resultsContent"></div>
+        </div>
+    </div>
+
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4"></script>
+    <!-- Modelo de Toxicidad -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/toxicity@1.2.2"></script>
+
+    <script>
+        let model = null;
+        const THRESHOLD = 0.5;
+
+        // Elementos del DOM
+        const textInput = document.getElementById("textInput");
+        const analyzeBtn = document.getElementById("analyzeBtn");
+        const clearBtn = document.getElementById("clearBtn");
+        const loading = document.getElementById("loading");
+        const results = document.getElementById("results");
+        const resultsContent = document.getElementById("resultsContent");
+        const alertBox = document.getElementById("alertBox");
+        const alertDetails = document.getElementById("alertDetails");
+        const summary = document.getElementById("summary");
+
+        // Cargar modelo al iniciar
+        async function loadModel() {
+            try {
+                loading.classList.add("show");
+                console.log("Cargando modelo de toxicidad...");
+                model = await toxicity.load(THRESHOLD);
+                console.log("✅ Modelo cargado!");
+                loading.classList.remove("show");
+            } catch (error) {
+                console.error("Error al cargar el modelo:", error);
+                loading.textContent = "❌ Error al cargar el modelo";
+            }
+        }
+
+        // Analizar texto
+        async function analyzeToxicity() {
+            const text = textInput.value.trim();
+
+            if (!text) {
+                alert("Por favor, ingresa algo de texto");
+                return;
+            }
+
+            if (!model) {
+                alert("El modelo aún se está cargando...");
+                return;
+            }
+
+            analyzeBtn.disabled = true;
+            loading.classList.add("show");
+            results.classList.remove("show");
+            alertBox.classList.remove("show");
+            summary.classList.remove("show");
+
+            try {
+                const predictions = await model.classify([text]);
+
+                // Separar resultados tóxicos y seguros
+                const toxicResults = [];
+                const safeResults = [];
+                let hasToxic = false;
+
+                predictions.forEach(prediction => {
+                    const confidence = prediction.results[0].probabilities[1];
+                    const isToxic = prediction.results[0].match;
+
+                    const resultObj = {
+                        label: prediction.label,
+                        confidence: confidence,
+                        isToxic: isToxic
+                    };
+
+                    if (isToxic) {
+                        toxicResults.push(resultObj);
+                        hasToxic = true;
+                    } else {
+                        safeResults.push(resultObj);
+                    }
+                });
+
+                // Mostrar resumen
+                if (hasToxic) {
+                    summary.innerHTML = `⚠️ Se detectó contenido TÓXICO`;
+                    summary.classList.add("toxic");
+                } else {
+                    summary.innerHTML = `✅ Contenido SEGURO`;
+                    summary.classList.remove("toxic");
+                }
+                summary.classList.add("show");
+
+                // Mostrar alerta si hay toxicidad
+                if (hasToxic) {
+                    showAlert(toxicResults);
+                }
+
+                // Mostrar resultados detallados
+                displayResults(toxicResults, safeResults);
+
+                results.classList.add("show");
+            } catch (error) {
+                console.error("Error durante el análisis:", error);
+                alert("Error al analizar el texto");
+            } finally {
+                analyzeBtn.disabled = false;
+                loading.classList.remove("show");
+            }
+        }
+
+        // Mostrar alerta tipo "camión"
+        function showAlert(toxicResults) {
+            const types = toxicResults.map(r => r.label).join(", ");
+            const avgConfidence = Math.round(
+                (toxicResults.reduce((sum, r) => sum + r.confidence, 0) / toxicResults.length) * 100
+            );
+
+            alertDetails.innerHTML = `
+                <strong>Tipo(s):</strong> ${types}<br>
+                <strong>Confianza promedio:</strong> ${avgConfidence}%
+            `;
+
+            alertBox.classList.add("show");
+
+            // Reproducir sonido
+            playSound();
+        }
+
+        // Reproducir sonido de alerta (simulado con vibración y visual)
+        function playSound() {
+            if (navigator.vibrate) {
+                navigator.vibrate([100, 100, 100, 100, 100, 100]);
+            }
+
+            // Animación visual adicional
+            const alert = alertBox;
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    alert.style.opacity = "0.7";
+                    setTimeout(() => {
+                        alert.style.opacity = "1";
+                    }, 100);
+                }, i * 300);
+            }
+        }
+
+        // Mostrar resultados detallados
+        function displayResults(toxicResults, safeResults) {
+            let html = "";
+
+            // Resultados tóxicos primero
+            if (toxicResults.length > 0) {
+                html += "<h4 style='margin-bottom: 10px; color: #f44336;'>⚠️ Categorías Tóxicas:</h4>";
+                toxicResults.forEach(result => {
+                    const percentage = (result.confidence * 100).toFixed(2);
+                    html += createResultHTML(result.label, percentage, true);
+                });
+                html += "<br>";
+            }
+
+            // Resultados seguros
+            if (safeResults.length > 0) {
+                html += "<h4 style='margin-bottom: 10px; color: #4caf50;'>✅ Categorías Seguras:</h4>";
+                safeResults.forEach(result => {
+                    const percentage = (result.confidence * 100).toFixed(2);
+                    html += createResultHTML(result.label, percentage, false);
+                });
+            }
+
+            resultsContent.innerHTML = html;
+        }
+
+        // Crear HTML para cada resultado
+        function createResultHTML(label, percentage, isToxic) {
+            const className = isToxic ? "toxic" : "";
+            return `
+                <div class="result-item ${className}">
+                    <div class="result-label">
+                        <span>${label}</span>
+                        <span>${percentage}%</span>
+                    </div>
+                    <div class="result-bar">
+                        <div class="result-progress" style="width: ${percentage}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Limpiar
+        function clearAll() {
+            textInput.value = "";
+            results.classList.remove("show");
+            alertBox.classList.remove("show");
+            summary.classList.remove("show");
+            textInput.focus();
+        }
+
+        // Event listeners
+        analyzeBtn.addEventListener("click", analyzeToxicity);
+        clearBtn.addEventListener("click", clearAll);
+        textInput.addEventListener("keydown", (e) => {
+            if (e.ctrlKey && e.key === "Enter") {
+                analyzeToxicity();
+            }
+        });
+
+        // Cargar modelo al abrir la página
+        loadModel();
+    </script>
+</body>
+</html>
